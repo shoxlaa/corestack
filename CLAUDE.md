@@ -440,7 +440,7 @@ Do not create names such as `corestack-system`.
 
 Namespaces help organize and isolate resources, but are not by themselves strong security boundaries.
 
-The namespaces have not yet been created. Verify the existing state before creating them.
+`system`, `apps`, `monitoring` and `gitops` were created on 2026-12-09 from `kubernetes/namespaces/namespaces.yaml` (label `app.kubernetes.io/part-of=corestack`). Change them through that manifest, not imperatively.
 
 ## 8. Resource Management
 

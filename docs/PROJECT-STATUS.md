@@ -7,7 +7,7 @@ This file records what is actually implemented and verified. Plans live in
 
 ## Current phase
 
-**Phase 1 — Kubernetes Foundation** (not started; prerequisites in place).
+**Phase 1 — Kubernetes Foundation** (in progress).
 
 ## Completed
 
@@ -19,27 +19,28 @@ This file records what is actually implemented and verified. Plans live in
 | Kubeconfig model | 2026-12-09 | See [ADR-0001](decisions/0001-dual-kubeconfig-model.md) |
 | Project context | 2026-12-09 | `CLAUDE.md` (architecture, roadmap, rules) |
 | Git foundation | 2026-12-09 | Repository initialized on `main`, `.gitignore`, MIT `LICENSE`, README, this status file, first ADR |
+| Project namespaces | 2026-12-09 | `system`, `apps`, `monitoring`, `gitops` from [kubernetes/namespaces/namespaces.yaml](../kubernetes/namespaces/namespaces.yaml); all `Active`, labelled `app.kubernetes.io/part-of=corestack`; `kubectl diff` shows no drift |
 
 ## Baseline (measured 2026-12-09)
 
 - Cluster container memory: ~717 MiB of 7.75 GiB Docker Desktop allocation.
 - Node requests: 950m CPU, 290Mi memory (system components only).
-- Namespaces: `default`, `kube-system`, `kube-public`, `kube-node-lease`, `local-path-storage` (kind default).
+- Namespaces before Phase 1: `default`, `kube-system`, `kube-public`, `kube-node-lease`, `local-path-storage` (kind default).
 - No ResourceQuota, LimitRange, NetworkPolicy, Ingress, CRDs or PVCs.
 - metrics-server is not installed (`kubectl top` unavailable).
 
 ## In progress
 
-Nothing.
+Phase 1 — Kubernetes Foundation:
+
+- [x] Create namespaces `system`, `apps`, `monitoring`, `gitops` declaratively.
+- [ ] Introduce metrics-server to measure real resource usage.
+- [ ] Introduce ResourceQuota and LimitRange.
+- [ ] Document the baseline.
 
 ## Next step
 
-Phase 1 — Kubernetes Foundation:
-
-1. Create namespaces `system`, `apps`, `monitoring`, `gitops` declaratively (`kubernetes/namespaces/`).
-2. Introduce metrics-server to measure real resource usage.
-3. Introduce ResourceQuota and LimitRange.
-4. Document the baseline.
+Introduce metrics-server so resource requests, limits and quotas can be based on measured usage.
 
 ## Known issues and risks
 
