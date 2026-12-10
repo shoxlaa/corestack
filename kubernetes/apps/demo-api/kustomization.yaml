@@ -1,0 +1,17 @@
+# demo-api: demo workload for SentinelML (Phase 2, step 3).
+# Source code: apps/demo-api/
+#
+# Prerequisites (CoreStack cluster only):
+#   1. Image loaded into kind:   kind load docker-image demo-api:0.1.0 --name corestack-lab
+#   2. Secret created out of band (NOT stored in Git):
+#        kcs -n apps create secret generic demo-api-chaos --from-literal=token="$(openssl rand -hex 16)"
+#
+# Apply:
+#   kcs apply -k kubernetes/apps/demo-api
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
