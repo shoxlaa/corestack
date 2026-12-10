@@ -1,0 +1,39 @@
+# Resource governance for `gitops` (ArgoCD).
+# Sizing rationale: docs/decisions/0002-namespace-resource-governance.md
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: container-defaults
+  namespace: gitops
+  labels:
+    app.kubernetes.io/part-of: corestack
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        memory: 256Mi
+      max:
+        memory: 1Gi
+    - type: PersistentVolumeClaim
+      max:
+        storage: 1Gi
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: budget
+  namespace: gitops
+  labels:
+    app.kubernetes.io/part-of: corestack
+spec:
+  hard:
+    requests.cpu: 500m
+    requests.memory: 768Mi
+    limits.memory: 1Gi
+    pods: "10"
+    persistentvolumeclaims: "1"
+    requests.storage: 1Gi

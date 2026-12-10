@@ -49,6 +49,9 @@ graphify-out/
 # Local reference material (third-party images, not CoreStack architecture)
 image.png
 
+# Personal study notes (Russian, not part of the public portfolio)
+notes/
+
 # Logs and temporary files
 *.log
 *.tmp

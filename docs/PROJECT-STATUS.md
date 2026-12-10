@@ -19,6 +19,7 @@ This file records what is actually implemented and verified. Plans live in
 | Kubeconfig model | 2026-12-09 | See [ADR-0001](decisions/0001-dual-kubeconfig-model.md) |
 | Project context | 2026-12-09 | `CLAUDE.md` (architecture, roadmap, rules) |
 | Git foundation | 2026-12-09 | Repository initialized on `main`, `.gitignore`, MIT `LICENSE`, README, this status file, first ADR |
+| Resource governance | 2026-12-10 | LimitRange `container-defaults` + ResourceQuota `budget` in `system`, `apps`, `monitoring`, `gitops` from [kubernetes/resource-governance](../kubernetes/resource-governance/); sizing in [ADR-0002](decisions/0002-namespace-resource-governance.md); defaulting and max-limit rejection tested |
 | metrics-server v0.9.1 | 2026-12-09 | `kube-system`, from [kubernetes/platform/metrics-server](../kubernetes/platform/metrics-server/) (vendored upstream manifest + kind patch `--kubelet-insecure-tls`); APIService `v1beta1.metrics.k8s.io` Available; `kubectl top` works |
 | Project namespaces | 2026-12-09 | `system`, `apps`, `monitoring`, `gitops` from [kubernetes/namespaces/namespaces.yaml](../kubernetes/namespaces/namespaces.yaml); all `Active`, labelled `app.kubernetes.io/part-of=corestack`; `kubectl diff` shows no drift |
 
@@ -27,7 +28,7 @@ This file records what is actually implemented and verified. Plans live in
 - Cluster container memory: ~717 MiB of 7.75 GiB Docker Desktop allocation.
 - Node requests: 950m CPU, 290Mi memory (system components only).
 - Namespaces before Phase 1: `default`, `kube-system`, `kube-public`, `kube-node-lease`, `local-path-storage` (kind default).
-- No ResourceQuota, LimitRange, NetworkPolicy, Ingress, CRDs or PVCs.
+- Before Phase 1: no ResourceQuota, LimitRange, NetworkPolicy, Ingress, CRDs or PVCs.
 
 Measured with metrics-server (2026-12-09, idle cluster, system components only):
 
@@ -47,12 +48,13 @@ Phase 1 — Kubernetes Foundation:
 
 - [x] Create namespaces `system`, `apps`, `monitoring`, `gitops` declaratively.
 - [x] Introduce metrics-server to measure real resource usage.
-- [ ] Introduce ResourceQuota and LimitRange.
-- [ ] Document the baseline.
+- [x] Introduce ResourceQuota and LimitRange.
+- [ ] Study Kubernetes networking (kindnet, Services, CoreDNS) and document it.
+- [ ] Document the baseline (architecture overview of the cluster as built).
 
 ## Next step
 
-Introduce LimitRange and ResourceQuota for the project namespaces, sized from the measurements above and the Docker Desktop allocation.
+Finish Phase 1: walk through cluster networking on the live cluster (pod CIDR, Services, kube-proxy, CoreDNS) and write a short baseline architecture document. Then Phase 2 (workloads and networking).
 
 ## Known issues and risks
 

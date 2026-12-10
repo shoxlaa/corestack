@@ -1,0 +1,39 @@
+# Resource governance for `monitoring` (observability stack).
+# Sizing rationale: docs/decisions/0002-namespace-resource-governance.md
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: container-defaults
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: corestack
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        memory: 256Mi
+      max:
+        memory: 1Gi
+    - type: PersistentVolumeClaim
+      max:
+        storage: 4Gi
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: budget
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: corestack
+spec:
+  hard:
+    requests.cpu: "1"
+    requests.memory: 1536Mi
+    limits.memory: 2Gi
+    pods: "15"
+    persistentvolumeclaims: "3"
+    requests.storage: 5Gi
