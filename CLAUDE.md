@@ -464,6 +464,12 @@ The repository name should be:
 
 `corestack`
 
+Remote: public GitHub repository `github.com/shoxlaa/corestack` (`origin`, SSH).
+
+Commit identity: this repository uses a local `user.email` set to the GitHub noreply address. Never commit with the corporate email (the global git config uses a work address). Before committing, verify `git config user.email` ends with `@users.noreply.github.com`.
+
+Everything pushed to this repository is public. Never commit secrets, kubeconfigs, corporate hostnames or internal data.
+
 Build the repository gradually. Do not create empty folders just to match an architecture diagram.
 
 Initial suggested structure:

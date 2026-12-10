@@ -19,6 +19,7 @@ This file records what is actually implemented and verified. Plans live in
 | Kubeconfig model | 2026-12-09 | See [ADR-0001](decisions/0001-dual-kubeconfig-model.md) |
 | Project context | 2026-12-09 | `CLAUDE.md` (architecture, roadmap, rules) |
 | Git foundation | 2026-12-09 | Repository initialized on `main`, `.gitignore`, MIT `LICENSE`, README, this status file, first ADR |
+| GitHub remote | 2026-12-10 | Public repository [github.com/shoxlaa/corestack](https://github.com/shoxlaa/corestack), `origin` over SSH, `main` tracks `origin/main`; commits use the GitHub noreply email |
 | Resource governance | 2026-12-10 | LimitRange `container-defaults` + ResourceQuota `budget` in `system`, `apps`, `monitoring`, `gitops` from [kubernetes/resource-governance](../kubernetes/resource-governance/); sizing in [ADR-0002](decisions/0002-namespace-resource-governance.md); defaulting and max-limit rejection tested |
 | metrics-server v0.9.1 | 2026-12-09 | `kube-system`, from [kubernetes/platform/metrics-server](../kubernetes/platform/metrics-server/) (vendored upstream manifest + kind patch `--kubelet-insecure-tls`); APIService `v1beta1.metrics.k8s.io` Available; `kubectl top` works |
 | Project namespaces | 2026-12-09 | `system`, `apps`, `monitoring`, `gitops` from [kubernetes/namespaces/namespaces.yaml](../kubernetes/namespaces/namespaces.yaml); all `Active`, labelled `app.kubernetes.io/part-of=corestack`; `kubectl diff` shows no drift |
@@ -61,7 +62,6 @@ Finish Phase 1: walk through cluster networking on the live cluster (pod CIDR, S
 | Issue | Impact | Planned action |
 |---|---|---|
 | kubectl client v1.34 vs server v1.37 (skew > ±1 minor) | Newer API fields may be handled incorrectly | Upgrade kubectl |
-| No Git remote | Phase 4 (GitHub Actions) requires GitHub | Create GitHub repository before Phase 4 |
 | Phases 2, 4 and 12 are thinly specified in the roadmap | Scope unclear when reached | Detail them before starting each phase |
 | metrics-server runs with `--kubelet-insecure-tls` (kind kubelets use self-signed serving certs) | Kubelet identity is not verified; traffic is still encrypted | Lab-only trade-off; revisit in Phase 12 (kubelet `serverTLSBootstrap` + approved serving CSRs) |
 | Single-node cluster | Scheduling, affinity and node-failure scenarios cannot be demonstrated | Revisit if a scenario requires multiple nodes |
