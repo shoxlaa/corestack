@@ -59,11 +59,17 @@ Note: the metrics-server APIService reported `False (FailedDiscoveryCheck)` for 
 
 ## In progress
 
-Nothing.
+Phase 2 — Workloads and Networking (started 2026-12-10). Plan:
+
+- [x] 1. Deployment rollouts and rollback (Deployment → ReplicaSet → Pod, RollingUpdate) on `netcheck`. Observed a zero-downtime rollout to `VERSION=v1` (`maxSurge` 1, `maxUnavailable` 0; never fewer than 2 ready pods).
+- [x] 2. Liveness, readiness and startup probes on `netcheck`. A failed readiness probe removed the pod from load balancing (`ready=false`, 1 kube-proxy rule) without a restart, and it recovered on its own. A failed liveness probe restarted the container (`RESTARTS 1`, self-healed). Finding: `httpd` as PID 1 ignores SIGTERM, so every termination waits the full 30 s grace period (exit 137). `demo-api` must handle SIGTERM.
+- [ ] 3. First application `demo-api` (Python/FastAPI with fault injection: latency, 5xx, CPU load) with ConfigMap and Secret. Image loaded into kind with `kind load` (no registry until Phase 4). It will become the demo workload for SentinelML.
+- [ ] 4. North-south traffic into the cluster with **Gateway API** (not legacy Ingress). Choose a lightweight implementation (candidates: Envoy Gateway, NGINX Gateway Fabric, Traefik) by measured footprint, recorded as ADR-0003. Istio is out of scope here: it is a service mesh, too heavy for the budget, and excluded by default in CLAUDE.md. Revisit only if mTLS or traffic splitting is needed (Phase 11/12). Constraints: ingress-nginx is retired; the kind cluster has no host port mappings for 80/443.
+- [ ] 5. Documentation, an incident exercise, and an updated baseline.
 
 ## Next step
 
-Phase 2 — Workloads and Networking. Before starting, detail its scope (the roadmap entry is thin): Deployments and ReplicaSets in depth, ConfigMaps and Secrets, requests and limits on a real workload, liveness, readiness and startup probes, an Ingress Controller in a dedicated `ingress` namespace, and the first real application.
+Step 3: first application `demo-api` (Python/FastAPI) with fault injection, health endpoints, graceful SIGTERM handling, ConfigMap and Secret.
 
 ## Known issues and risks
 
