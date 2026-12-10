@@ -1,0 +1,32 @@
+# metrics-server for the CoreStack kind cluster (Phase 1 — Kubernetes Foundation).
+#
+# upstream/components.yaml is the unmodified release manifest:
+#   source:  https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
+#   version: v0.9.1 (supports Kubernetes 1.34+)
+#   sha256:  3c7f57cdbee0f57fb0259a150e8f6d6cb4f29d72d1aa5dce8803151dd6d4c2a1
+# To upgrade: replace the upstream file, update the lines above, review `git diff`.
+#
+# Apply only to the CoreStack cluster:
+#   kubectl --kubeconfig "$HOME/.kube/corestack/config" --context kind-corestack-lab \
+#     apply -k kubernetes/platform/metrics-server
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - upstream/components.yaml
+
+patches:
+  # kind kubelets serve self-signed certificates that are not signed by the
+  # cluster CA, so metrics-server cannot verify them. Lab-only trade-off:
+  # traffic stays encrypted, but kubelet identity is not verified.
+  # Production alternative: kubelet serverTLSBootstrap + approved serving CSRs.
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: metrics-server
+      namespace: kube-system
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --kubelet-insecure-tls
