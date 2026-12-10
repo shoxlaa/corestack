@@ -389,6 +389,8 @@ Current baseline:
 
 Do not recreate the cluster without a concrete reason.
 
+The cluster as built (networking, namespaces, quotas, platform components, measured baseline) is described in `docs/architecture/cluster-baseline.md`. Phase 1 was completed on 2026-12-10.
+
 ### Critical Kubernetes safety requirement
 
 The user's corporate Kubernetes contexts are REAL WORK ENVIRONMENTS.
@@ -411,6 +413,14 @@ For every CoreStack command (and always for anything that changes resources) use
 `kubectl --kubeconfig "$HOME/.kube/corestack/config" --context kind-corestack-lab ...`
 
 The same applies to Helm (`--kubeconfig ... --kube-context kind-corestack-lab`) and other Kubernetes tools.
+
+For the user's own interactive work, the same safety is packaged as a shell alias, and commands given to the user should use it:
+
+```bash
+alias kcs='kubectl --kubeconfig ~/.kube/corestack/config --context kind-corestack-lab'
+```
+
+Write user-facing commands the way an engineer types them (`kcs -n apps get po,svc,endpointslices`, interactive `kcs ... run tmp --rm -it ... -- sh`), not long scripted one-liners. Full explicit flags remain mandatory in scripts and automation.
 
 Never run bare `kubectl` / `helm` without these flags: the current context of `~/.kube/config` may be a corporate cluster.
 

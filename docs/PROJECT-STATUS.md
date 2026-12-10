@@ -1,13 +1,16 @@
 # CoreStack — Project Status
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 This file records what is actually implemented and verified. Plans live in
 [CLAUDE.md](../CLAUDE.md) (roadmap) and decisions in [decisions/](decisions/).
+The cluster as built is described in
+[architecture/cluster-baseline.md](architecture/cluster-baseline.md).
 
 ## Current phase
 
-**Phase 1 — Kubernetes Foundation** (in progress).
+**Phase 1 — Kubernetes Foundation: completed 2026-12-10.**
+Next: **Phase 2 — Workloads and Networking** (not started).
 
 ## Completed
 
@@ -20,6 +23,8 @@ This file records what is actually implemented and verified. Plans live in
 | Project context | 2026-12-09 | `CLAUDE.md` (architecture, roadmap, rules) |
 | Git foundation | 2026-12-09 | Repository initialized on `main`, `.gitignore`, MIT `LICENSE`, README, this status file, first ADR |
 | GitHub remote | 2026-12-10 | Public repository [github.com/shoxlaa/corestack](https://github.com/shoxlaa/corestack), `origin` over SSH, `main` tracks `origin/main`; commits use the GitHub noreply email |
+| Network smoke test | 2026-12-10 | `netcheck` (2 replicas + ClusterIP Service in `apps`) from [kubernetes/tests/network-smoke](../kubernetes/tests/network-smoke/); DNS, Service load balancing and kube-proxy rules verified |
+| First incident exercise | 2026-12-10 | Injected Service selector typo → empty endpoints; resolved by re-applying from Git. Report: [incident-reports/2026-12-10-netcheck-empty-endpoints.md](incident-reports/2026-12-10-netcheck-empty-endpoints.md) |
 | Resource governance | 2026-12-10 | LimitRange `container-defaults` + ResourceQuota `budget` in `system`, `apps`, `monitoring`, `gitops` from [kubernetes/resource-governance](../kubernetes/resource-governance/); sizing in [ADR-0002](decisions/0002-namespace-resource-governance.md); defaulting and max-limit rejection tested |
 | metrics-server v0.9.1 | 2026-12-09 | `kube-system`, from [kubernetes/platform/metrics-server](../kubernetes/platform/metrics-server/) (vendored upstream manifest + kind patch `--kubelet-insecure-tls`); APIService `v1beta1.metrics.k8s.io` Available; `kubectl top` works |
 | Project namespaces | 2026-12-09 | `system`, `apps`, `monitoring`, `gitops` from [kubernetes/namespaces/namespaces.yaml](../kubernetes/namespaces/namespaces.yaml); all `Active`, labelled `app.kubernetes.io/part-of=corestack`; `kubectl diff` shows no drift |
@@ -43,19 +48,22 @@ Measured with metrics-server (2026-12-09, idle cluster, system components only):
 
 Note: the metrics-server APIService reported `False (FailedDiscoveryCheck)` for ~27 s after the pod started, until the first scrape completed. This is expected start-up behaviour, not a failure.
 
-## In progress
-
-Phase 1 — Kubernetes Foundation:
+## Phase 1 checklist (completed)
 
 - [x] Create namespaces `system`, `apps`, `monitoring`, `gitops` declaratively.
 - [x] Introduce metrics-server to measure real resource usage.
 - [x] Introduce ResourceQuota and LimitRange.
-- [ ] Study Kubernetes networking (kindnet, Services, CoreDNS) and document it.
-- [ ] Document the baseline (architecture overview of the cluster as built).
+- [x] Study Kubernetes networking on the live cluster (kindnet, Services, kube-proxy iptables, CoreDNS).
+- [x] Practise incident response (empty endpoints) and write the incident report.
+- [x] Document the baseline: [architecture/cluster-baseline.md](architecture/cluster-baseline.md).
+
+## In progress
+
+Nothing.
 
 ## Next step
 
-Finish Phase 1: walk through cluster networking on the live cluster (pod CIDR, Services, kube-proxy, CoreDNS) and write a short baseline architecture document. Then Phase 2 (workloads and networking).
+Phase 2 — Workloads and Networking. Before starting, detail its scope (the roadmap entry is thin): Deployments and ReplicaSets in depth, ConfigMaps and Secrets, requests and limits on a real workload, liveness, readiness and startup probes, an Ingress Controller in a dedicated `ingress` namespace, and the first real application.
 
 ## Known issues and risks
 
