@@ -104,8 +104,8 @@ default:
   CPU-spike demo scenario may set an explicit CPU limit on its own workload.
 - The budgets are initial estimates. Revise them when real components arrive,
   based on `kubectl top` and `kubectl describe resourcequota`.
-- `kube-system`, `local-path-storage` and the future `ingress` namespace are not
-  covered.
+- `kube-system` and `local-path-storage` are not covered. `ingress` was added later
+  with its own budget, see [ADR-0003](0003-gateway-api-nginx-gateway-fabric.md).
 
 ## Verification (2026-12-10)
 

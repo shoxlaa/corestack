@@ -1,0 +1,13 @@
+# NGINX Gateway Fabric 2.9.2 CRDs (NginxProxy, NginxGateway, policies, ...).
+# Vendored unmodified from deploy/crds.yaml at tag v2.9.2
+# sha256 338e2460ef4346bf40ab84a86b4dc63fbd52376a70d631aad92b79603e1463c5
+#
+# Kept separate from the controller so CRDs exist (Established) before
+# NginxProxy/NginxGateway objects are applied. Cluster-scoped.
+# Apply with --server-side: several CRDs are larger than the 256 KiB
+# last-applied-configuration annotation that client-side apply writes.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - crds.yaml

@@ -1,0 +1,86 @@
+# NGINX Gateway Fabric 2.9.2: Gateway API implementation with NGINX as the
+# data plane. Decision and sizing: docs/decisions/0003-gateway-api-nginx-gateway-fabric.md
+#
+# Upstream files vendored unmodified from github.com/nginx/nginx-gateway-fabric (tag v2.9.2):
+#   upstream/deploy.yaml deploy/default/deploy.yaml sha256 8a1f4650263cdce114630dc52a8b17d96e30dc798358a27908ff7e184806fc4c
+#   CRDs live in ./crds (applied first).
+#
+# CoreStack changes (patches below, upstream files untouched):
+#   - namespace nginx-gateway -> ingress (project convention); the Namespace
+#     object itself comes from kubernetes/namespaces/namespaces.yaml
+#   - explicit resources for the control plane and the NGINX data plane
+#   - product telemetry to the vendor disabled (upstream default: enabled)
+#   - data plane Service type ClusterIP: kind has no LoadBalancer provider
+#     and no host port mappings, so access from the Mac uses port-forward
+#
+# Order (CoreStack cluster only):
+#   kcs apply -f kubernetes/namespaces/namespaces.yaml
+#   kcs apply -k kubernetes/resource-governance
+#   kcs apply --server-side -k kubernetes/platform/gateway-api
+#   kcs apply --server-side -k kubernetes/platform/nginx-gateway-fabric/crds
+#   kcs apply --server-side -k kubernetes/platform/nginx-gateway-fabric
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ingress
+
+resources:
+  - upstream/deploy.yaml
+
+patches:
+  # The project owns its namespaces; drop the upstream Namespace object.
+  - target:
+      kind: Namespace
+      name: nginx-gateway
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: nginx-gateway
+
+  # GatewayClass is cluster-scoped, so the namespace transformer does not
+  # touch its parametersRef; point it at the NginxProxy in "ingress".
+  - target:
+      kind: GatewayClass
+      name: nginx
+    patch: |-
+      - op: replace
+        path: /spec/parametersRef/namespace
+        value: ingress
+
+  # Control plane: explicit requests/limits (upstream sets none) and no
+  # product telemetry sent to the vendor.
+  - target:
+      kind: Deployment
+      name: nginx-gateway
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --product-telemetry-disable
+
+  # Data plane (one NGINX Deployment per Gateway): resources and Service type.
+  - target:
+      kind: NginxProxy
+      name: nginx-gateway-proxy-config
+    patch: |-
+      - op: add
+        path: /spec/kubernetes/deployment/container/resources
+        value:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+      - op: replace
+        path: /spec/kubernetes/service
+        value:
+          type: ClusterIP

@@ -12,3 +12,4 @@ resources:
   - apps.yaml
   - monitoring.yaml
   - gitops.yaml
+  - ingress.yaml

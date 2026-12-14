@@ -1,0 +1,35 @@
+# Shared entry point for north-south HTTP traffic.
+#
+# Owned by the platform: it decides which port is open and which namespaces may
+# attach routes. Applications own their HTTPRoute (see kubernetes/apps/*).
+#
+# For this Gateway, NGINX Gateway Fabric creates a data plane Deployment and a
+# Service, both named "main-nginx", in the same namespace.
+#
+# Apply (CoreStack cluster only):
+#   kcs apply -f kubernetes/platform/gateway/gateway.yaml
+#
+# Access from the Mac (kind has no LoadBalancer and no host port mappings):
+#   kcs -n ingress port-forward svc/main-nginx 8080:80
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: main
+  namespace: ingress
+  labels:
+    app.kubernetes.io/name: main-gateway
+    app.kubernetes.io/part-of: corestack
+spec:
+  gatewayClassName: nginx
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              app.kubernetes.io/part-of: corestack

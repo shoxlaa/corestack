@@ -37,7 +37,7 @@ alongside actual implementation.
 
 ## Project Status
 
-Currently building the Kubernetes foundation.
+Phase 1 (Kubernetes foundation) is complete; Phase 2 (workloads and networking) is in progress.
 See [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) for verified progress
 and [docs/decisions/](docs/decisions/) for architecture decision records.
 

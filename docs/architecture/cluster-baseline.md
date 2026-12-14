@@ -1,7 +1,7 @@
-# CoreStack cluster baseline (end of Phase 1)
+# CoreStack cluster baseline
 
-State of the local CoreStack cluster after Phase 1 (Kubernetes Foundation),
-verified on 2026-12-10. This document describes what is **built and running**.
+State of the local CoreStack cluster, first verified at the end of Phase 1
+(2026-12-10) and updated on 2026-12-14 with the Phase 2 workloads and gateway. This document describes what is **built and running**.
 For plans, see the roadmap in [CLAUDE.md](../../CLAUDE.md). For history, see
 [PROJECT-STATUS.md](../PROJECT-STATUS.md).
 
@@ -51,6 +51,18 @@ Key properties, verified on the live cluster:
 - **A Service with zero endpoints rejects connections** (`Connection refused`).
   See [the incident report](../incident-reports/2026-12-10-netcheck-empty-endpoints.md).
 
+### North-south traffic
+
+```
+Mac :8080 → port-forward → main-nginx pod (ingress) → demo-api pod :8000 (apps)
+```
+
+- `Gateway/main` in `ingress` listens on HTTP port 80. Namespaces labelled
+  `app.kubernetes.io/part-of=corestack` may attach routes.
+- `HTTPRoute/demo-api` in `apps` matches the hostname `demo-api.localhost`.
+- NGINX sends traffic directly to pod IPs, not to the Service ClusterIP.
+- Design and trade-offs: [ADR-0003](../decisions/0003-gateway-api-nginx-gateway-fabric.md).
+
 ## 3. Namespaces and resource governance
 
 | Namespace | Purpose | requests CPU / memory | limits memory | Pods | Storage |
@@ -59,42 +71,46 @@ Key properties, verified on the live cluster:
 | `apps` | Application workloads, SentinelML | 1500m / 1Gi | 1536Mi | 20 | 2Gi (3 PVCs) |
 | `monitoring` | Observability stack | 1 / 1536Mi | 2Gi | 15 | 5Gi (3 PVCs) |
 | `gitops` | ArgoCD | 500m / 768Mi | 1Gi | 10 | 1Gi (1 PVC) |
+| `ingress` | North-south traffic entry | 300m / 384Mi | 1280Mi | 6 | none |
 
 - Every project namespace has a `LimitRange/container-defaults`:
   - default request: 50m CPU, 64Mi memory;
   - default memory limit: 256Mi;
   - maximum 1Gi memory per container.
 - There are no CPU limits by default.
-- Sizing rationale: [ADR-0002](../decisions/0002-namespace-resource-governance.md).
+- Sizing rationale: [ADR-0002](../decisions/0002-namespace-resource-governance.md);
+  `ingress` in [ADR-0003](../decisions/0003-gateway-api-nginx-gateway-fabric.md).
 - Manifests: [`kubernetes/namespaces/`](../../kubernetes/namespaces/) and
   [`kubernetes/resource-governance/`](../../kubernetes/resource-governance/).
 
-`kube-system`, `local-path-storage` and the future `ingress` namespace are
-intentionally not covered.
+`kube-system` and `local-path-storage` are intentionally not covered.
 
 ## 4. Platform components
 
 | Component | Namespace | Source | Notes |
 |---|---|---|---|
 | metrics-server v0.9.1 | `kube-system` | [`kubernetes/platform/metrics-server/`](../../kubernetes/platform/metrics-server/) | Vendored upstream manifest + kind patch `--kubelet-insecure-tls` |
+| Gateway API CRDs v1.7.0 | cluster-scoped | [`kubernetes/platform/gateway-api/`](../../kubernetes/platform/gateway-api/) | Standard channel, vendored |
+| NGINX Gateway Fabric 2.9.2 | `ingress` | [`kubernetes/platform/nginx-gateway-fabric/`](../../kubernetes/platform/nginx-gateway-fabric/) | Vendored upstream manifest + patches; GatewayClass `nginx` |
+| Gateway `main` | `ingress` | [`kubernetes/platform/gateway/`](../../kubernetes/platform/gateway/) | NGF creates the `main-nginx` Deployment and Service for it |
 | local-path-provisioner | `local-path-storage` | kind default | StorageClass `standard` (default), RWO only, `WaitForFirstConsumer`, `Delete`. Requested size is not enforced |
 | CoreDNS, kube-proxy, kindnet | `kube-system` | kind default | |
 
-## 5. Test workloads
+## 5. Workloads
 
 | Workload | Namespace | Source | Purpose |
 |---|---|---|---|
 | `netcheck` (2 replicas + ClusterIP Service) | `apps` | [`kubernetes/tests/network-smoke/`](../../kubernetes/tests/network-smoke/) | Network smoke test: DNS, Service load balancing, endpoints |
+| `demo-api` (2 replicas, Service, HTTPRoute) | `apps` | [`kubernetes/apps/demo-api/`](../../kubernetes/apps/demo-api/) | Demo workload with fault injection for SentinelML |
 
 ## 6. Measured baseline
 
-Measured on 2026-12-10 with the cluster idle; only `netcheck` was deployed.
-
-| Metric | Value |
-|---|---|
-| Node usage (`kubectl top nodes`) | 190m CPU (1%), 816Mi memory (10%) |
-| kind node container (`docker stats`) | 815 MiB of 7.75 GiB |
-| Host disk free | ~29 GiB |
+| Metric | 2026-12-10 (idle, `netcheck` only) | 2026-12-14 (after light traffic, with `demo-api` and NGF) |
+|---|---|---|
+| Node usage (`kubectl top nodes`) | 190m CPU, 816Mi memory | 220m CPU, 1266Mi memory (15%) |
+| kind node container (`docker stats`) | 815 MiB of 7.75 GiB | 1.24 GiB of 7.75 GiB |
+| Sum of pod memory (`kubectl top pods -A`) | not recorded | 872Mi |
+| NGF control plane / NGINX | not installed | 32Mi / 41Mi |
 
 ## 7. How to verify this baseline
 
@@ -107,13 +123,20 @@ kcs get quota,limitrange -A
 kcs get apiservice v1beta1.metrics.k8s.io       # AVAILABLE True
 kcs top nodes
 kcs -n apps get po,svc,endpointslices -o wide   # netcheck: 2 endpoints
-kcs -n apps run tmp --rm -it --image=busybox:1.37 -- sh   # then: wget -qO- netcheck
+kcs -n ingress get gateway,po                   # main PROGRAMMED True, main-nginx 1/1
+kcs -n apps get httproute
+
+# End to end (port-forward keeps running, use a second terminal for curl):
+kcs -n ingress port-forward svc/main-nginx 8080:80
+curl -i http://demo-api.localhost:8080/         # 200, "Server: nginx"
 
 # No drift between Git and the cluster (exit code 0):
 kcs diff -f kubernetes/namespaces/namespaces.yaml
 kcs diff -k kubernetes/resource-governance
 kcs diff -k kubernetes/platform/metrics-server
 kcs diff -f kubernetes/tests/network-smoke/netcheck.yaml
+kcs diff -f kubernetes/platform/gateway/gateway.yaml
+kcs diff -k kubernetes/apps/demo-api
 ```
 
 ## 8. Known limitations
@@ -126,5 +149,7 @@ kcs diff -f kubernetes/tests/network-smoke/netcheck.yaml
 - **No API audit logging, no NetworkPolicies, no RBAC beyond defaults.**
 - **No automated drift detection.** Changes are applied manually with
   `kubectl apply`. GitOps arrives in Phase 5.
+- **One entry point, plain HTTP.** The gateway has a single NGINX replica and no
+  TLS. Access from the Mac needs `port-forward`.
 - **Storage.** local-path volumes live inside the Docker disk image. Requested
   sizes are not enforced, and host disk is limited.

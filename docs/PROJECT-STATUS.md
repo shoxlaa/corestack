@@ -1,6 +1,6 @@
 # CoreStack — Project Status
 
-Last updated: 2026-12-10
+Last updated: 2026-12-14
 
 This file records what is actually implemented and verified. Plans live in
 [CLAUDE.md](../CLAUDE.md) (roadmap) and decisions in [decisions/](decisions/).
@@ -10,12 +10,13 @@ The cluster as built is described in
 ## Current phase
 
 **Phase 1 — Kubernetes Foundation: completed 2026-12-10.**
-Next: **Phase 2 — Workloads and Networking** (not started).
+**Phase 2 — Workloads and Networking: in progress** (steps 1–4 of 5 done).
 
 ## Completed
 
 | Item | Verified | Notes |
 |---|---|---|
+| North-south traffic (Gateway API) | 2026-12-14 | NGINX Gateway Fabric 2.9.2 in `ingress`, shared Gateway `main`, HTTPRoute for `demo-api`; `curl` from the Mac returns 200 through NGINX. Decision and measurements: [ADR-0003](decisions/0003-gateway-api-nginx-gateway-fabric.md) |
 | Local kind cluster `corestack-lab` | 2026-12-09 | Kubernetes v1.37.0, single control-plane node, Ready, arm64, containerd 2.3.4 |
 | System components | 2026-12-09 | CoreDNS, etcd, kube-apiserver, controller-manager, scheduler, kube-proxy, kindnet — all Running, 0 restarts |
 | Storage | 2026-12-09 | Default StorageClass `standard` (rancher.io/local-path, `WaitForFirstConsumer`) |
@@ -65,12 +66,12 @@ Phase 2 — Workloads and Networking (started 2026-12-10). Plan:
 - [x] 2. Liveness, readiness and startup probes on `netcheck`. A failed readiness probe removed the pod from load balancing (`ready=false`, 1 kube-proxy rule) without a restart, and it recovered on its own. A failed liveness probe restarted the container (`RESTARTS 1`, self-healed). Finding: `httpd` as PID 1 ignores SIGTERM, so every termination waits the full 30 s grace period (exit 137). `demo-api` must handle SIGTERM.
 - [x] 3. First application `demo-api`: deployed 2026-12-10 from [apps/demo-api](../apps/demo-api/) and [kubernetes/apps/demo-api](../kubernetes/apps/demo-api/); 2 replicas, ~38Mi each; ConfigMap via `envFrom`, chaos token in a Secret created out of band (never in Git). Verified: 401 without token; injected `error_rate` 0.5 affects only the pod that received the request (in-memory, per-pod state) → 2/10 failures while both pods stayed Ready (probes do not detect wrong answers); pod deletion took 1.9 s (uvicorn handles SIGTERM) vs 30 s for `netcheck`.
   Original plan: First application `demo-api` (Python/FastAPI with fault injection: latency, 5xx, CPU load) with ConfigMap and Secret. Image loaded into kind with `kind load` (no registry until Phase 4). It will become the demo workload for SentinelML.
-- [ ] 4. North-south traffic into the cluster with **Gateway API** (not legacy Ingress). Choose a lightweight implementation (candidates: Envoy Gateway, NGINX Gateway Fabric, Traefik) by measured footprint, recorded as ADR-0003. Istio is out of scope here: it is a service mesh, too heavy for the budget, and excluded by default in CLAUDE.md. Revisit only if mTLS or traffic splitting is needed (Phase 11/12). Constraints: ingress-nginx is retired; the kind cluster has no host port mappings for 80/443.
+- [x] 4. North-south traffic with **Gateway API**: NGINX Gateway Fabric 2.9.2 installed 2026-12-14 from [kubernetes/platform](../kubernetes/platform/) ([ADR-0003](decisions/0003-gateway-api-nginx-gateway-fabric.md)). Verified: hostname routing (200 for `demo-api.localhost`, 404 from NGINX for other hosts), 22/18 split of 40 requests, ~73Mi used in total. Finding: the Gateway reported `Programmed=True` 65 s before its NGINX pod was Ready. Only NGF was measured; the alternatives were compared from their default manifests and documentation.
 - [ ] 5. Documentation, an incident exercise, and an updated baseline.
 
 ## Next step
 
-Step 4: north-south traffic with Gateway API. Compare lightweight implementations by measured footprint and record the choice in ADR-0003.
+Phase 2, step 5: an incident exercise on the north-south path (Gateway → HTTPRoute → Service → pods), with an incident report, then close Phase 2.
 
 ## Known issues and risks
 
@@ -80,3 +81,5 @@ Step 4: north-south traffic with Gateway API. Compare lightweight implementation
 | Phases 2, 4 and 12 are thinly specified in the roadmap | Scope unclear when reached | Detail them before starting each phase |
 | metrics-server runs with `--kubelet-insecure-tls` (kind kubelets use self-signed serving certs) | Kubelet identity is not verified; traffic is still encrypted | Lab-only trade-off; revisit in Phase 12 (kubelet `serverTLSBootstrap` + approved serving CSRs) |
 | Single-node cluster | Scheduling, affinity and node-failure scenarios cannot be demonstrated | Revisit if a scenario requires multiple nodes |
+| Access from the Mac depends on `kubectl port-forward` | The tunnel drops when its pod restarts; not usable for load tests | Run k6 inside the cluster |
+| Gateway has one NGINX replica and no TLS | Single point of failure; plain HTTP | Phase 12 |
