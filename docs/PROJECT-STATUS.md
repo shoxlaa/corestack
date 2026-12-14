@@ -10,7 +10,8 @@ The cluster as built is described in
 ## Current phase
 
 **Phase 1 — Kubernetes Foundation: completed 2026-12-10.**
-**Phase 2 — Workloads and Networking: in progress** (steps 1–4 of 5 done).
+**Phase 2 — Workloads and Networking: completed 2026-12-14.**
+Next: **Phase 3 — Helm and Kustomize** (not started).
 
 ## Completed
 
@@ -26,6 +27,7 @@ The cluster as built is described in
 | GitHub remote | 2026-12-10 | Public repository [github.com/shoxlaa/corestack](https://github.com/shoxlaa/corestack), `origin` over SSH, `main` tracks `origin/main`; commits use the GitHub noreply email |
 | Network smoke test | 2026-12-10 | `netcheck` (2 replicas + ClusterIP Service in `apps`) from [kubernetes/tests/network-smoke](../kubernetes/tests/network-smoke/); DNS, Service load balancing and kube-proxy rules verified |
 | First incident exercise | 2026-12-10 | Injected Service selector typo → empty endpoints; resolved by re-applying from Git. Report: [incident-reports/2026-12-10-netcheck-empty-endpoints.md](incident-reports/2026-12-10-netcheck-empty-endpoints.md) |
+| Second incident exercise | 2026-12-14 | Injected wrong backend port in the `demo-api` HTTPRoute → 500 from NGINX with healthy pods; resolved by re-applying from Git. Report: [incident-reports/2026-12-14-demo-api-route-wrong-port.md](incident-reports/2026-12-14-demo-api-route-wrong-port.md) |
 | Resource governance | 2026-12-10 | LimitRange `container-defaults` + ResourceQuota `budget` in `system`, `apps`, `monitoring`, `gitops` from [kubernetes/resource-governance](../kubernetes/resource-governance/); sizing in [ADR-0002](decisions/0002-namespace-resource-governance.md); defaulting and max-limit rejection tested |
 | metrics-server v0.9.1 | 2026-12-09 | `kube-system`, from [kubernetes/platform/metrics-server](../kubernetes/platform/metrics-server/) (vendored upstream manifest + kind patch `--kubelet-insecure-tls`); APIService `v1beta1.metrics.k8s.io` Available; `kubectl top` works |
 | Project namespaces | 2026-12-09 | `system`, `apps`, `monitoring`, `gitops` from [kubernetes/namespaces/namespaces.yaml](../kubernetes/namespaces/namespaces.yaml); all `Active`, labelled `app.kubernetes.io/part-of=corestack`; `kubectl diff` shows no drift |
@@ -58,20 +60,20 @@ Note: the metrics-server APIService reported `False (FailedDiscoveryCheck)` for 
 - [x] Practise incident response (empty endpoints) and write the incident report.
 - [x] Document the baseline: [architecture/cluster-baseline.md](architecture/cluster-baseline.md).
 
-## In progress
+## Phase 2 checklist (completed)
 
-Phase 2 — Workloads and Networking (started 2026-12-10). Plan:
+Workloads and Networking, 2026-12-10 to 2026-12-14:
 
 - [x] 1. Deployment rollouts and rollback (Deployment → ReplicaSet → Pod, RollingUpdate) on `netcheck`. Observed a zero-downtime rollout to `VERSION=v1` (`maxSurge` 1, `maxUnavailable` 0; never fewer than 2 ready pods).
 - [x] 2. Liveness, readiness and startup probes on `netcheck`. A failed readiness probe removed the pod from load balancing (`ready=false`, 1 kube-proxy rule) without a restart, and it recovered on its own. A failed liveness probe restarted the container (`RESTARTS 1`, self-healed). Finding: `httpd` as PID 1 ignores SIGTERM, so every termination waits the full 30 s grace period (exit 137). `demo-api` must handle SIGTERM.
 - [x] 3. First application `demo-api`: deployed 2026-12-10 from [apps/demo-api](../apps/demo-api/) and [kubernetes/apps/demo-api](../kubernetes/apps/demo-api/); 2 replicas, ~38Mi each; ConfigMap via `envFrom`, chaos token in a Secret created out of band (never in Git). Verified: 401 without token; injected `error_rate` 0.5 affects only the pod that received the request (in-memory, per-pod state) → 2/10 failures while both pods stayed Ready (probes do not detect wrong answers); pod deletion took 1.9 s (uvicorn handles SIGTERM) vs 30 s for `netcheck`.
   Original plan: First application `demo-api` (Python/FastAPI with fault injection: latency, 5xx, CPU load) with ConfigMap and Secret. Image loaded into kind with `kind load` (no registry until Phase 4). It will become the demo workload for SentinelML.
 - [x] 4. North-south traffic with **Gateway API**: NGINX Gateway Fabric 2.9.2 installed 2026-12-14 from [kubernetes/platform](../kubernetes/platform/) ([ADR-0003](decisions/0003-gateway-api-nginx-gateway-fabric.md)). Verified: hostname routing (200 for `demo-api.localhost`, 404 from NGINX for other hosts), 22/18 split of 40 requests, ~73Mi used in total. Finding: the Gateway reported `Programmed=True` 65 s before its NGINX pod was Ready. Only NGF was measured; the alternatives were compared from their default manifests and documentation.
-- [ ] 5. Documentation, an incident exercise, and an updated baseline.
+- [x] 5. Incident exercise on the north-south path ([report](incident-reports/2026-12-14-demo-api-route-wrong-port.md)) and updated [baseline](architecture/cluster-baseline.md).
 
 ## Next step
 
-Phase 2, step 5: an incident exercise on the north-south path (Gateway → HTTPRoute → Service → pods), with an incident report, then close Phase 2.
+Phase 3 — Helm and Kustomize. Agree on the detailed plan before starting: chart structure for `demo-api`, environment overlays, and replacing the repeated LimitRange/ResourceQuota files (deferred in ADR-0002).
 
 ## Known issues and risks
 
