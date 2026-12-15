@@ -1,0 +1,23 @@
+# Resource governance for `gitops` (ArgoCD).
+# Sizing: docs/decisions/0002-namespace-resource-governance.md
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: gitops
+
+resources:
+  - ../base
+  - quota.yaml
+
+patches:
+  # Largest single PVC allowed in this namespace (never above its storage quota).
+  - target:
+      kind: LimitRange
+      name: container-defaults
+    patch: |-
+      - op: add
+        path: /spec/limits/-
+        value:
+          type: PersistentVolumeClaim
+          max:
+            storage: 1Gi

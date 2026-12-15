@@ -1,0 +1,21 @@
+# Container defaults, the same in every project namespace.
+# No namespace here: each namespace directory sets it.
+# The PersistentVolumeClaim maximum differs per namespace and is added
+# by that namespace's kustomization.yaml.
+# Sizing rationale: docs/decisions/0002-namespace-resource-governance.md
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: container-defaults
+  labels:
+    app.kubernetes.io/part-of: corestack
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        memory: 256Mi
+      max:
+        memory: 1Gi

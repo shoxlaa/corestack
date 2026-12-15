@@ -81,7 +81,9 @@ Mac :8080 → port-forward → main-nginx pod (ingress) → demo-api pod :8000 (
 - Sizing rationale: [ADR-0002](../decisions/0002-namespace-resource-governance.md);
   `ingress` in [ADR-0003](../decisions/0003-gateway-api-nginx-gateway-fabric.md).
 - Manifests: [`kubernetes/namespaces/`](../../kubernetes/namespaces/) and
-  [`kubernetes/resource-governance/`](../../kubernetes/resource-governance/).
+  [`kubernetes/resource-governance/`](../../kubernetes/resource-governance/)
+  (a shared Kustomize `base/` with the LimitRange, plus one directory per namespace
+  with its quota and PVC limit).
 
 `kube-system` and `local-path-storage` are intentionally not covered.
 

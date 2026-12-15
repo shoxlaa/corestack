@@ -1,0 +1,17 @@
+# Budget for `ingress`. Namespace is set by kustomization.yaml.
+# Peak = controller + one NGINX data plane pod + cert-generator Job,
+# each with room for one extra pod during a rolling update.
+# No PVCs and no PVC size limit: the gateway is stateless.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: budget
+  labels:
+    app.kubernetes.io/part-of: corestack
+spec:
+  hard:
+    requests.cpu: 300m
+    requests.memory: 384Mi
+    limits.memory: 1280Mi
+    pods: "6"
+    persistentvolumeclaims: "0"

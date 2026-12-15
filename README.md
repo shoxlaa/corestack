@@ -38,7 +38,7 @@ alongside actual implementation.
 ## Project Status
 
 Phase 1 (Kubernetes foundation) and Phase 2 (workloads and networking) are complete.
-Next: Phase 3 (Helm and Kustomize).
+In progress: Phase 3 (Helm and Kustomize).
 See [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) for verified progress
 and [docs/decisions/](docs/decisions/) for architecture decision records.
 

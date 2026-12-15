@@ -127,3 +127,17 @@ default:
 - **One LimitRange and quota template applied through Kustomize.** Deferred to
   Phase 3 (Helm and Kustomize). Four explicit files are easier to read and review
   now.
+
+## Update 2026-12-15: Kustomize base
+
+The repeated files were replaced with a Kustomize base in Phase 3:
+
+- `base/limitrange.yaml` holds the container defaults once. It has no namespace.
+- Each namespace directory includes the base, sets `namespace:`, adds its own
+  `quota.yaml` and patches in its PVC size limit (`ingress` has none).
+- ResourceQuota is **not** templated. Every budget is different, so five small
+  explicit files are easier to review than one template with substitutions.
+
+Verification: the old and new layouts render byte-for-byte identical manifests
+(`kubectl kustomize`), and `kubectl diff -k kubernetes/resource-governance`
+against the live cluster is empty (exit 0). The budgets above are unchanged.

@@ -1,0 +1,10 @@
+# Resource governance for `ingress` (NGINX Gateway Fabric).
+# Sizing: docs/decisions/0003-gateway-api-nginx-gateway-fabric.md
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ingress
+
+resources:
+  - ../base
+  - quota.yaml

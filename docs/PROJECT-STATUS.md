@@ -1,6 +1,6 @@
 # CoreStack — Project Status
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 This file records what is actually implemented and verified. Plans live in
 [CLAUDE.md](../CLAUDE.md) (roadmap) and decisions in [decisions/](decisions/).
@@ -11,7 +11,7 @@ The cluster as built is described in
 
 **Phase 1 — Kubernetes Foundation: completed 2026-12-10.**
 **Phase 2 — Workloads and Networking: completed 2026-12-14.**
-Next: **Phase 3 — Helm and Kustomize** (not started).
+**Phase 3 — Helm and Kustomize: in progress** (started 2026-12-15).
 
 ## Completed
 
@@ -28,7 +28,7 @@ Next: **Phase 3 — Helm and Kustomize** (not started).
 | Network smoke test | 2026-12-10 | `netcheck` (2 replicas + ClusterIP Service in `apps`) from [kubernetes/tests/network-smoke](../kubernetes/tests/network-smoke/); DNS, Service load balancing and kube-proxy rules verified |
 | First incident exercise | 2026-12-10 | Injected Service selector typo → empty endpoints; resolved by re-applying from Git. Report: [incident-reports/2026-12-10-netcheck-empty-endpoints.md](incident-reports/2026-12-10-netcheck-empty-endpoints.md) |
 | Second incident exercise | 2026-12-14 | Injected wrong backend port in the `demo-api` HTTPRoute → 500 from NGINX with healthy pods; resolved by re-applying from Git. Report: [incident-reports/2026-12-14-demo-api-route-wrong-port.md](incident-reports/2026-12-14-demo-api-route-wrong-port.md) |
-| Resource governance | 2026-12-10 | LimitRange `container-defaults` + ResourceQuota `budget` in `system`, `apps`, `monitoring`, `gitops` from [kubernetes/resource-governance](../kubernetes/resource-governance/); sizing in [ADR-0002](decisions/0002-namespace-resource-governance.md); defaulting and max-limit rejection tested |
+| Resource governance | 2026-12-10 | LimitRange `container-defaults` + ResourceQuota `budget` in `system`, `apps`, `monitoring`, `gitops` (later `ingress`) from [kubernetes/resource-governance](../kubernetes/resource-governance/); sizing in [ADR-0002](decisions/0002-namespace-resource-governance.md); defaulting and max-limit rejection tested. Restructured as a Kustomize base on 2026-12-15 (no change in the cluster) |
 | metrics-server v0.9.1 | 2026-12-09 | `kube-system`, from [kubernetes/platform/metrics-server](../kubernetes/platform/metrics-server/) (vendored upstream manifest + kind patch `--kubelet-insecure-tls`); APIService `v1beta1.metrics.k8s.io` Available; `kubectl top` works |
 | Project namespaces | 2026-12-09 | `system`, `apps`, `monitoring`, `gitops` from [kubernetes/namespaces/namespaces.yaml](../kubernetes/namespaces/namespaces.yaml); all `Active`, labelled `app.kubernetes.io/part-of=corestack`; `kubectl diff` shows no drift |
 
@@ -71,9 +71,19 @@ Workloads and Networking, 2026-12-10 to 2026-12-14:
 - [x] 4. North-south traffic with **Gateway API**: NGINX Gateway Fabric 2.9.2 installed 2026-12-14 from [kubernetes/platform](../kubernetes/platform/) ([ADR-0003](decisions/0003-gateway-api-nginx-gateway-fabric.md)). Verified: hostname routing (200 for `demo-api.localhost`, 404 from NGINX for other hosts), 22/18 split of 40 requests, ~73Mi used in total. Finding: the Gateway reported `Programmed=True` 65 s before its NGINX pod was Ready. Only NGF was measured; the alternatives were compared from their default manifests and documentation.
 - [x] 5. Incident exercise on the north-south path ([report](incident-reports/2026-12-14-demo-api-route-wrong-port.md)) and updated [baseline](architecture/cluster-baseline.md).
 
+## Phase 3 checklist (in progress)
+
+Helm and Kustomize, started 2026-12-15:
+
+- [x] 1. Resource governance as a Kustomize base: the shared LimitRange lives once in `base/`, each namespace directory adds its quota and PVC limit. Old and new layouts render byte-for-byte identical manifests; `kubectl diff` against the cluster is empty (exit 0).
+- [ ] 2. Helm chart for `demo-api`, rendered and compared with the current manifests before installing.
+- [ ] 3. Move the live `demo-api` to Helm; practise upgrade and rollback; roll pods automatically when the ConfigMap changes.
+- [ ] 4. Second environment from the same chart (proposed namespace `apps-dev` with a small quota; to be agreed).
+- [ ] 5. Incident exercise, ADR-0004 (where Helm and where Kustomize), documentation.
+
 ## Next step
 
-Phase 3 — Helm and Kustomize. Agree on the detailed plan before starting: chart structure for `demo-api`, environment overlays, and replacing the repeated LimitRange/ResourceQuota files (deferred in ADR-0002).
+Phase 3, step 2: Helm chart for `demo-api`.
 
 ## Known issues and risks
 

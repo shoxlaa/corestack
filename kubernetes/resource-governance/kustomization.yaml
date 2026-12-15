@@ -1,6 +1,11 @@
 # LimitRange + ResourceQuota for the CoreStack project namespaces.
 # Sizing rationale: docs/decisions/0002-namespace-resource-governance.md
 #
+# Layout:
+#   base/          LimitRange defaults shared by every namespace
+#   <namespace>/   includes base, sets the namespace, adds its quota
+#                  and its PVC size limit
+#
 # Apply only to the CoreStack cluster (namespaces must already exist):
 #   kubectl --kubeconfig "$HOME/.kube/corestack/config" --context kind-corestack-lab \
 #     apply -k kubernetes/resource-governance
@@ -8,8 +13,8 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - system.yaml
-  - apps.yaml
-  - monitoring.yaml
-  - gitops.yaml
-  - ingress.yaml
+  - system
+  - apps
+  - monitoring
+  - gitops
+  - ingress

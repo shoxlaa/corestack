@@ -1,0 +1,8 @@
+# Shared part of resource governance: identical in every project namespace.
+# Each namespace directory (../system, ../apps, ...) includes this base,
+# sets its namespace and adds its own ResourceQuota.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - limitrange.yaml

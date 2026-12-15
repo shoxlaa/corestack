@@ -1,0 +1,15 @@
+# Budget for `apps`. Namespace is set by kustomization.yaml.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: budget
+  labels:
+    app.kubernetes.io/part-of: corestack
+spec:
+  hard:
+    requests.cpu: 1500m
+    requests.memory: 1Gi
+    limits.memory: 1536Mi
+    pods: "20"
+    persistentvolumeclaims: "3"
+    requests.storage: 2Gi
