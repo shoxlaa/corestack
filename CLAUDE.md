@@ -414,15 +414,16 @@ For every CoreStack command (and always for anything that changes resources) use
 
 The same applies to Helm (`--kubeconfig ... --kube-context kind-corestack-lab`) and other Kubernetes tools.
 
-For the user's own interactive work, the same safety is packaged as a shell alias, and commands given to the user should use it:
+For the user's own interactive work, the same safety is packaged as shell aliases (both in `~/.zshrc`), and commands given to the user should use them:
 
 ```bash
 alias kcs='kubectl --kubeconfig ~/.kube/corestack/config --context kind-corestack-lab'
+alias hcs='helm --kubeconfig ~/.kube/corestack/config --kube-context kind-corestack-lab'
 ```
 
 Write user-facing commands the way an engineer types them (`kcs -n apps get po,svc,endpointslices`, interactive `kcs ... run tmp --rm -it ... -- sh`), not long scripted one-liners. Full explicit flags remain mandatory in scripts and automation.
 
-Never run bare `kubectl` / `helm` without these flags: the current context of `~/.kube/config` may be a corporate cluster.
+Never run bare `kubectl` / `helm` without these flags: the current context of `~/.kube/config` may be a corporate cluster. (On 2026-12-15 a bare `helm install` reached CoreStack only because the current context happened to be `kind-corestack-lab`.)
 
 Never run `kubectx` / `kubectl config use-context`: switching contexts in `~/.kube/config` is the user's action.
 

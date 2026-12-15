@@ -76,14 +76,14 @@ Workloads and Networking, 2026-12-10 to 2026-12-14:
 Helm and Kustomize, started 2026-12-15:
 
 - [x] 1. Resource governance as a Kustomize base: the shared LimitRange lives once in `base/`, each namespace directory adds its quota and PVC limit. Old and new layouts render byte-for-byte identical manifests; `kubectl diff` against the cluster is empty (exit 0).
-- [ ] 2. Helm chart for `demo-api`, rendered and compared with the current manifests before installing.
+- [x] 2. Helm chart for `demo-api` in [helm/demo-api](../helm/demo-api/) (not installed yet). `helm lint` passes; the render is identical to the current Kustomize manifests apart from comments; `helm template ... | kubectl diff -f -` against the cluster is empty (exit 0). Only settings that differ between environments are values (replicas, image tag, faults, resources, route hostname); probes and security settings stay fixed in the templates.
 - [ ] 3. Move the live `demo-api` to Helm; practise upgrade and rollback; roll pods automatically when the ConfigMap changes.
 - [ ] 4. Second environment from the same chart (proposed namespace `apps-dev` with a small quota; to be agreed).
 - [ ] 5. Incident exercise, ADR-0004 (where Helm and where Kustomize), documentation.
 
 ## Next step
 
-Phase 3, step 2: Helm chart for `demo-api`.
+Phase 3, step 3: move the live `demo-api` from `kubectl apply -k` to a Helm release (upgrade, rollback, roll pods on ConfigMap change). Until then [kubernetes/apps/demo-api](../kubernetes/apps/demo-api/) remains the deployed source.
 
 ## Known issues and risks
 

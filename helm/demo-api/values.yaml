@@ -1,0 +1,36 @@
+# Default values for demo-api.
+# Only settings that differ between environments are values.
+# Probes and security settings are fixed in the templates on purpose.
+
+replicaCount: 2
+
+image:
+  repository: demo-api
+  # Empty means the chart's appVersion. Never "latest": with a fixed tag the
+  # node uses the image loaded by `kind load` and does not pull from Docker Hub.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Fault injection at start-up (the chaos API can change it at runtime).
+faults:
+  latencyMs: "0"
+  errorRate: "0"
+
+# Secret with key `token`, created out of band. Never stored in Git.
+chaosSecretName: demo-api-chaos
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+
+# HTTPRoute through the shared platform Gateway.
+route:
+  enabled: true
+  hostname: demo-api.localhost
+  gateway:
+    name: main
+    namespace: ingress
+    sectionName: http

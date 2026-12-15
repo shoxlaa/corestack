@@ -1,0 +1,12 @@
+# Non-secret configuration, injected as environment variables.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "demo-api.labels" . | nindent 4 }}
+data:
+  APP_VERSION: {{ include "demo-api.tag" . | quote }}
+  FAULT_LATENCY_MS: {{ .Values.faults.latencyMs | quote }}
+  FAULT_ERROR_RATE: {{ .Values.faults.errorRate | quote }}
