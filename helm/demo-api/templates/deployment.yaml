@@ -14,6 +14,11 @@ spec:
     metadata:
       labels:
         {{- include "demo-api.labels" . | nindent 8 }}
+      annotations:
+        # Env vars from the ConfigMap are read only at container start.
+        # A hash of the rendered ConfigMap in the pod template makes every
+        # config change produce a new pod template, so Kubernetes rolls the pods.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       securityContext:
         runAsNonRoot: true

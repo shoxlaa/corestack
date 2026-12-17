@@ -1,6 +1,6 @@
 # CoreStack — Project Status
 
-Last updated: 2026-12-15
+Last updated: 2026-12-17
 
 This file records what is actually implemented and verified. Plans live in
 [CLAUDE.md](../CLAUDE.md) (roadmap) and decisions in [decisions/](decisions/).
@@ -28,6 +28,7 @@ The cluster as built is described in
 | Network smoke test | 2026-12-10 | `netcheck` (2 replicas + ClusterIP Service in `apps`) from [kubernetes/tests/network-smoke](../kubernetes/tests/network-smoke/); DNS, Service load balancing and kube-proxy rules verified |
 | First incident exercise | 2026-12-10 | Injected Service selector typo → empty endpoints; resolved by re-applying from Git. Report: [incident-reports/2026-12-10-netcheck-empty-endpoints.md](incident-reports/2026-12-10-netcheck-empty-endpoints.md) |
 | Second incident exercise | 2026-12-14 | Injected wrong backend port in the `demo-api` HTTPRoute → 500 from NGINX with healthy pods; resolved by re-applying from Git. Report: [incident-reports/2026-12-14-demo-api-route-wrong-port.md](incident-reports/2026-12-14-demo-api-route-wrong-port.md) |
+| Helm adoption conflicts (real, not injected) | 2026-12-17 | Server-side apply field-ownership conflicts and a partially applied upgrade while moving `demo-api` to Helm. Report: [incident-reports/2026-12-15-demo-api-helm-adoption-conflicts.md](incident-reports/2026-12-15-demo-api-helm-adoption-conflicts.md) |
 | Resource governance | 2026-12-10 | LimitRange `container-defaults` + ResourceQuota `budget` in `system`, `apps`, `monitoring`, `gitops` (later `ingress`) from [kubernetes/resource-governance](../kubernetes/resource-governance/); sizing in [ADR-0002](decisions/0002-namespace-resource-governance.md); defaulting and max-limit rejection tested. Restructured as a Kustomize base on 2026-12-15 (no change in the cluster) |
 | metrics-server v0.9.1 | 2026-12-09 | `kube-system`, from [kubernetes/platform/metrics-server](../kubernetes/platform/metrics-server/) (vendored upstream manifest + kind patch `--kubelet-insecure-tls`); APIService `v1beta1.metrics.k8s.io` Available; `kubectl top` works |
 | Project namespaces | 2026-12-09 | `system`, `apps`, `monitoring`, `gitops` from [kubernetes/namespaces/namespaces.yaml](../kubernetes/namespaces/namespaces.yaml); all `Active`, labelled `app.kubernetes.io/part-of=corestack`; `kubectl diff` shows no drift |
@@ -66,7 +67,7 @@ Workloads and Networking, 2026-12-10 to 2026-12-14:
 
 - [x] 1. Deployment rollouts and rollback (Deployment → ReplicaSet → Pod, RollingUpdate) on `netcheck`. Observed a zero-downtime rollout to `VERSION=v1` (`maxSurge` 1, `maxUnavailable` 0; never fewer than 2 ready pods).
 - [x] 2. Liveness, readiness and startup probes on `netcheck`. A failed readiness probe removed the pod from load balancing (`ready=false`, 1 kube-proxy rule) without a restart, and it recovered on its own. A failed liveness probe restarted the container (`RESTARTS 1`, self-healed). Finding: `httpd` as PID 1 ignores SIGTERM, so every termination waits the full 30 s grace period (exit 137). `demo-api` must handle SIGTERM.
-- [x] 3. First application `demo-api`: deployed 2026-12-10 from [apps/demo-api](../apps/demo-api/) and [kubernetes/apps/demo-api](../kubernetes/apps/demo-api/); 2 replicas, ~38Mi each; ConfigMap via `envFrom`, chaos token in a Secret created out of band (never in Git). Verified: 401 without token; injected `error_rate` 0.5 affects only the pod that received the request (in-memory, per-pod state) → 2/10 failures while both pods stayed Ready (probes do not detect wrong answers); pod deletion took 1.9 s (uvicorn handles SIGTERM) vs 30 s for `netcheck`.
+- [x] 3. First application `demo-api`: deployed 2026-12-10 from [apps/demo-api](../apps/demo-api/) and `kubernetes/apps/demo-api/` (replaced by the Helm chart [helm/demo-api](../helm/demo-api/) in Phase 3); 2 replicas, ~38Mi each; ConfigMap via `envFrom`, chaos token in a Secret created out of band (never in Git). Verified: 401 without token; injected `error_rate` 0.5 affects only the pod that received the request (in-memory, per-pod state) → 2/10 failures while both pods stayed Ready (probes do not detect wrong answers); pod deletion took 1.9 s (uvicorn handles SIGTERM) vs 30 s for `netcheck`.
   Original plan: First application `demo-api` (Python/FastAPI with fault injection: latency, 5xx, CPU load) with ConfigMap and Secret. Image loaded into kind with `kind load` (no registry until Phase 4). It will become the demo workload for SentinelML.
 - [x] 4. North-south traffic with **Gateway API**: NGINX Gateway Fabric 2.9.2 installed 2026-12-14 from [kubernetes/platform](../kubernetes/platform/) ([ADR-0003](decisions/0003-gateway-api-nginx-gateway-fabric.md)). Verified: hostname routing (200 for `demo-api.localhost`, 404 from NGINX for other hosts), 22/18 split of 40 requests, ~73Mi used in total. Finding: the Gateway reported `Programmed=True` 65 s before its NGINX pod was Ready. Only NGF was measured; the alternatives were compared from their default manifests and documentation.
 - [x] 5. Incident exercise on the north-south path ([report](incident-reports/2026-12-14-demo-api-route-wrong-port.md)) and updated [baseline](architecture/cluster-baseline.md).
@@ -77,13 +78,13 @@ Helm and Kustomize, started 2026-12-15:
 
 - [x] 1. Resource governance as a Kustomize base: the shared LimitRange lives once in `base/`, each namespace directory adds its quota and PVC limit. Old and new layouts render byte-for-byte identical manifests; `kubectl diff` against the cluster is empty (exit 0).
 - [x] 2. Helm chart for `demo-api` in [helm/demo-api](../helm/demo-api/) (not installed yet). `helm lint` passes; the render is identical to the current Kustomize manifests apart from comments; `helm template ... | kubectl diff -f -` against the cluster is empty (exit 0). Only settings that differ between environments are values (replicas, image tag, faults, resources, route hostname); probes and security settings stay fixed in the templates.
-- [ ] 3. Move the live `demo-api` to Helm; practise upgrade and rollback; roll pods automatically when the ConfigMap changes.
+- [x] 3. Live `demo-api` moved to the Helm release `demo-api` (2026-12-15/17) without a pod restart (`--take-ownership`). A ConfigMap change rolls the pods through the `checksum/config` annotation: `latencyMs` 0 → 300 measured 4–18 ms → 314–323 ms, rollback back to 6–13 ms. `kubernetes/apps/demo-api/` removed; the chart is the only source. Three field-ownership conflicts (server-side apply after `kubectl apply`) and a partially applied upgrade: [incident report](incident-reports/2026-12-15-demo-api-helm-adoption-conflicts.md).
 - [ ] 4. Second environment from the same chart (proposed namespace `apps-dev` with a small quota; to be agreed).
 - [ ] 5. Incident exercise, ADR-0004 (where Helm and where Kustomize), documentation.
 
 ## Next step
 
-Phase 3, step 3: move the live `demo-api` from `kubectl apply -k` to a Helm release (upgrade, rollback, roll pods on ConfigMap change). Until then [kubernetes/apps/demo-api](../kubernetes/apps/demo-api/) remains the deployed source.
+Phase 3, step 4: second environment from the same chart (values files; proposed namespace `apps-dev` with a small quota, to be agreed).
 
 ## Known issues and risks
 
@@ -95,3 +96,5 @@ Phase 3, step 3: move the live `demo-api` from `kubectl apply -k` to a Helm rele
 | Single-node cluster | Scheduling, affinity and node-failure scenarios cannot be demonstrated | Revisit if a scenario requires multiple nodes |
 | Access from the Mac depends on `kubectl port-forward` | The tunnel drops when its pod restarts; not usable for load tests | Run k6 inside the cluster |
 | Gateway has one NGINX replica and no TLS | Single point of failure; plain HTTP | Phase 12 |
+| Docker Desktop does not start automatically after a Mac reboot | The cluster is unreachable (`connection refused`) until it is started | Start Docker Desktop first; the kind node restarts by itself |
+| Helm upgrades are not atomic | A failed upgrade can leave some objects changed | Check objects after a failure; ArgoCD sync in Phase 5 |

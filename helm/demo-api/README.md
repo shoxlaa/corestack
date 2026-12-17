@@ -1,0 +1,43 @@
+# demo-api Helm chart
+
+Deploys `demo-api` (source: [apps/demo-api](../../apps/demo-api/)): a Deployment,
+a ConfigMap, a ClusterIP Service and an HTTPRoute on the shared Gateway.
+Since 2026-12-15 this chart is the only deployed source of `demo-api`.
+
+## Prerequisites (CoreStack cluster only)
+
+1. Image loaded into kind (no registry until Phase 4):
+   `kind load docker-image demo-api:0.1.0 --name corestack-lab`
+2. Chaos token Secret, created out of band and **never stored in Git**:
+   `kcs -n apps create secret generic demo-api-chaos --from-literal=token="$(openssl rand -hex 16)"`
+3. Gateway `main` exists: `kcs apply -f kubernetes/platform/gateway/gateway.yaml`
+
+`kcs` and `hcs` are the CoreStack aliases from `CLAUDE.md` (explicit kubeconfig
+and context).
+
+## Operate
+
+```bash
+hcs -n apps upgrade --install demo-api helm/demo-api   # install or upgrade
+hcs -n apps history demo-api                            # revisions
+hcs -n apps rollback demo-api <revision>                # always name the revision
+helm template demo-api helm/demo-api -n apps | kcs diff -f -   # drift check, exit 0
+```
+
+## Values
+
+Only settings that differ between environments are values: replicas, image
+tag, fault injection, resources and the route hostname. Probes and security
+settings are fixed in the templates.
+
+Changing any ConfigMap value changes the `checksum/config` annotation in the
+pod template, so the pods roll automatically.
+
+## Notes
+
+- `rollback` without a revision goes to the revision before the current one.
+  Repeating it undoes the previous rollback.
+- A failed upgrade can be partially applied: check the objects, not only the
+  release status.
+- Field ownership history when moving from `kubectl apply` to Helm:
+  [incident report 2026-12-15](../../docs/incident-reports/2026-12-15-demo-api-helm-adoption-conflicts.md).

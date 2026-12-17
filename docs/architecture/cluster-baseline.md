@@ -103,7 +103,7 @@ Mac :8080 → port-forward → main-nginx pod (ingress) → demo-api pod :8000 (
 | Workload | Namespace | Source | Purpose |
 |---|---|---|---|
 | `netcheck` (2 replicas + ClusterIP Service) | `apps` | [`kubernetes/tests/network-smoke/`](../../kubernetes/tests/network-smoke/) | Network smoke test: DNS, Service load balancing, endpoints |
-| `demo-api` (2 replicas, Service, HTTPRoute) | `apps` | [`kubernetes/apps/demo-api/`](../../kubernetes/apps/demo-api/) | Demo workload with fault injection for SentinelML |
+| `demo-api` (2 replicas, Service, HTTPRoute) | `apps` | Helm release `demo-api` from [`helm/demo-api/`](../../helm/demo-api/) (since 2026-12-15; before that `kubectl apply -k`) | Demo workload with fault injection for SentinelML |
 
 ## 6. Measured baseline
 
@@ -118,6 +118,7 @@ Mac :8080 → port-forward → main-nginx pod (ingress) → demo-api pod :8000 (
 
 ```bash
 alias kcs='kubectl --kubeconfig ~/.kube/corestack/config --context kind-corestack-lab'
+alias hcs='helm --kubeconfig ~/.kube/corestack/config --kube-context kind-corestack-lab'
 
 kcs get nodes                                   # 1 node, Ready
 kcs get ns -l app.kubernetes.io/part-of=corestack
@@ -138,7 +139,8 @@ kcs diff -k kubernetes/resource-governance
 kcs diff -k kubernetes/platform/metrics-server
 kcs diff -f kubernetes/tests/network-smoke/netcheck.yaml
 kcs diff -f kubernetes/platform/gateway/gateway.yaml
-kcs diff -k kubernetes/apps/demo-api
+helm template demo-api helm/demo-api -n apps | kcs diff -f -
+hcs -n apps status demo-api                     # STATUS: deployed
 ```
 
 ## 8. Known limitations
