@@ -1,6 +1,6 @@
 # CoreStack — Project Status
 
-Last updated: 2026-12-17
+Last updated: 2026-12-22
 
 This file records what is actually implemented and verified. Plans live in
 [CLAUDE.md](../CLAUDE.md) (roadmap) and decisions in [decisions/](decisions/).
@@ -79,12 +79,12 @@ Helm and Kustomize, started 2026-12-15:
 - [x] 1. Resource governance as a Kustomize base: the shared LimitRange lives once in `base/`, each namespace directory adds its quota and PVC limit. Old and new layouts render byte-for-byte identical manifests; `kubectl diff` against the cluster is empty (exit 0).
 - [x] 2. Helm chart for `demo-api` in [helm/demo-api](../helm/demo-api/) (not installed yet). `helm lint` passes; the render is identical to the current Kustomize manifests apart from comments; `helm template ... | kubectl diff -f -` against the cluster is empty (exit 0). Only settings that differ between environments are values (replicas, image tag, faults, resources, route hostname); probes and security settings stay fixed in the templates.
 - [x] 3. Live `demo-api` moved to the Helm release `demo-api` (2026-12-15/17) without a pod restart (`--take-ownership`). A ConfigMap change rolls the pods through the `checksum/config` annotation: `latencyMs` 0 → 300 measured 4–18 ms → 314–323 ms, rollback back to 6–13 ms. `kubernetes/apps/demo-api/` removed; the chart is the only source. Three field-ownership conflicts (server-side apply after `kubectl apply`) and a partially applied upgrade: [incident report](incident-reports/2026-12-15-demo-api-helm-adoption-conflicts.md).
-- [ ] 4. Second environment from the same chart (proposed namespace `apps-dev` with a small quota; to be agreed).
+- [x] 4. Second environment from the same chart (2026-12-22): namespace `apps-dev` with its own quota (300m / 256Mi requests, 512Mi limits, 4 pods, no PVCs) and chaos token, release `demo-api` installed with `-f helm/demo-api/values-dev.yaml` (only the differences: 1 replica, hostname `demo-api-dev.localhost`). Verified: revision 1 deployed, quota usage 50m / 64Mi / 128Mi / 1 pod as calculated, HTTPRoute `Accepted=True`, `GET /chaos` on `demo-api-dev.localhost` answered by the `apps-dev` pod; `apps` pods untouched. Locally an environment is a namespace, not a cluster, to save memory (CLAUDE.md §7).
 - [ ] 5. Incident exercise, ADR-0004 (where Helm and where Kustomize), documentation.
 
 ## Next step
 
-Phase 3, step 4: second environment from the same chart (values files; proposed namespace `apps-dev` with a small quota, to be agreed).
+Phase 3, step 5: incident exercise, ADR-0004 (where Helm and where Kustomize), documentation.
 
 ## Known issues and risks
 

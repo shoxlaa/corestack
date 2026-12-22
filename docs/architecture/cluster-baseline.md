@@ -60,6 +60,7 @@ Mac :8080 → port-forward → main-nginx pod (ingress) → demo-api pod :8000 (
 - `Gateway/main` in `ingress` listens on HTTP port 80. Namespaces labelled
   `app.kubernetes.io/part-of=corestack` may attach routes.
 - `HTTPRoute/demo-api` in `apps` matches the hostname `demo-api.localhost`.
+- `HTTPRoute/demo-api` in `apps-dev` matches the hostname `demo-api-dev.localhost`.
 - NGINX sends traffic directly to pod IPs, not to the Service ClusterIP.
 - Design and trade-offs: [ADR-0003](../decisions/0003-gateway-api-nginx-gateway-fabric.md).
 
@@ -69,6 +70,7 @@ Mac :8080 → port-forward → main-nginx pod (ingress) → demo-api pod :8000 (
 |---|---|---|---|---|---|
 | `system` | Shared platform services | 1500m / 1536Mi | 2Gi | 15 | 6Gi (5 PVCs) |
 | `apps` | Application workloads, SentinelML | 1500m / 1Gi | 1536Mi | 20 | 2Gi (3 PVCs) |
+| `apps-dev` | Dev environment of application workloads | 300m / 256Mi | 512Mi | 4 | none |
 | `monitoring` | Observability stack | 1 / 1536Mi | 2Gi | 15 | 5Gi (3 PVCs) |
 | `gitops` | ArgoCD | 500m / 768Mi | 1Gi | 10 | 1Gi (1 PVC) |
 | `ingress` | North-south traffic entry | 300m / 384Mi | 1280Mi | 6 | none |
@@ -79,7 +81,8 @@ Mac :8080 → port-forward → main-nginx pod (ingress) → demo-api pod :8000 (
   - maximum 1Gi memory per container.
 - There are no CPU limits by default.
 - Sizing rationale: [ADR-0002](../decisions/0002-namespace-resource-governance.md);
-  `ingress` in [ADR-0003](../decisions/0003-gateway-api-nginx-gateway-fabric.md).
+  `ingress` in [ADR-0003](../decisions/0003-gateway-api-nginx-gateway-fabric.md);
+  `apps-dev` in the ADR-0002 update of 2026-12-18.
 - Manifests: [`kubernetes/namespaces/`](../../kubernetes/namespaces/) and
   [`kubernetes/resource-governance/`](../../kubernetes/resource-governance/)
   (a shared Kustomize `base/` with the LimitRange, plus one directory per namespace
@@ -104,6 +107,7 @@ Mac :8080 → port-forward → main-nginx pod (ingress) → demo-api pod :8000 (
 |---|---|---|---|
 | `netcheck` (2 replicas + ClusterIP Service) | `apps` | [`kubernetes/tests/network-smoke/`](../../kubernetes/tests/network-smoke/) | Network smoke test: DNS, Service load balancing, endpoints |
 | `demo-api` (2 replicas, Service, HTTPRoute) | `apps` | Helm release `demo-api` from [`helm/demo-api/`](../../helm/demo-api/) (since 2026-12-15; before that `kubectl apply -k`) | Demo workload with fault injection for SentinelML |
+| `demo-api` (1 replica, Service, HTTPRoute) | `apps-dev` | Same chart with [`values-dev.yaml`](../../helm/demo-api/values-dev.yaml) (since 2026-12-22) | Dev environment of the same workload |
 
 ## 6. Measured baseline
 
@@ -132,6 +136,7 @@ kcs -n apps get httproute
 # End to end (port-forward keeps running, use a second terminal for curl):
 kcs -n ingress port-forward svc/main-nginx 8080:80
 curl -i http://demo-api.localhost:8080/         # 200, "Server: nginx"
+curl -s http://demo-api-dev.localhost:8080/chaos   # "pod": an apps-dev pod
 
 # No drift between Git and the cluster (exit code 0):
 kcs diff -f kubernetes/namespaces/namespaces.yaml
@@ -141,6 +146,7 @@ kcs diff -f kubernetes/tests/network-smoke/netcheck.yaml
 kcs diff -f kubernetes/platform/gateway/gateway.yaml
 helm template demo-api helm/demo-api -n apps | kcs diff -f -
 hcs -n apps status demo-api                     # STATUS: deployed
+helm template demo-api helm/demo-api -n apps-dev -f helm/demo-api/values-dev.yaml | kcs diff -f -
 ```
 
 ## 8. Known limitations

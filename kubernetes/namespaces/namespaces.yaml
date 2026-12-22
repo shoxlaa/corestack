@@ -55,3 +55,18 @@ metadata:
     corestack.io/purpose: ingress
   annotations:
     corestack.io/description: North-south traffic entry (Gateway API, NGINX Gateway Fabric).
+---
+# Added in Phase 3: a second environment for application workloads, deployed
+# from the same Helm charts as `apps` with environment-specific values.
+# The part-of label is required: the shared Gateway only accepts routes from
+# namespaces that carry it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: apps-dev
+  labels:
+    app.kubernetes.io/part-of: corestack
+    corestack.io/purpose: workloads
+    corestack.io/environment: dev
+  annotations:
+    corestack.io/description: Development environment for application workloads (same charts as apps, smaller budget).

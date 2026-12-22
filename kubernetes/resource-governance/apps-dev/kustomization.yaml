@@ -1,0 +1,10 @@
+# Resource governance for `apps-dev` (dev environment of application workloads).
+# Sizing: docs/decisions/0002-namespace-resource-governance.md
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: apps-dev
+
+resources:
+  - ../base
+  - quota.yaml

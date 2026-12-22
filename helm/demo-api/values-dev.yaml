@@ -1,0 +1,9 @@
+# Values for the dev environment (namespace apps-dev).
+# Only the differences from values.yaml. Helm merges this file on top of the
+# chart defaults:
+#   hcs -n apps-dev upgrade --install demo-api helm/demo-api -f helm/demo-api/values-dev.yaml
+
+replicaCount: 1
+
+route:
+  hostname: demo-api-dev.localhost

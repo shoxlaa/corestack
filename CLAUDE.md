@@ -440,6 +440,7 @@ Use short namespace names:
 - `monitoring`
 - `gitops`
 - `ingress` — only when an Ingress Controller is introduced.
+- `apps-dev` — dev environment for application workloads, deployed from the same Helm charts as `apps` with environment-specific values (added in Phase 3 on 2026-12-18; locally, environments are namespaces, not separate clusters, to save memory).
 
 Keep standard namespaces unchanged:
 - `default`

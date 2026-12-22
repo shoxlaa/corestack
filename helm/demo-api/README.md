@@ -10,6 +10,7 @@ Since 2026-12-15 this chart is the only deployed source of `demo-api`.
    `kind load docker-image demo-api:0.1.0 --name corestack-lab`
 2. Chaos token Secret, created out of band and **never stored in Git**:
    `kcs -n apps create secret generic demo-api-chaos --from-literal=token="$(openssl rand -hex 16)"`
+   (one per namespace, with a different token in each environment)
 3. Gateway `main` exists: `kcs apply -f kubernetes/platform/gateway/gateway.yaml`
 
 `kcs` and `hcs` are the CoreStack aliases from `CLAUDE.md` (explicit kubeconfig
@@ -23,6 +24,24 @@ hcs -n apps history demo-api                            # revisions
 hcs -n apps rollback demo-api <revision>                # always name the revision
 helm template demo-api helm/demo-api -n apps | kcs diff -f -   # drift check, exit 0
 ```
+
+## Environments
+
+| Environment | Namespace | Values | Hostname |
+|---|---|---|---|
+| main | `apps` | `values.yaml` | `demo-api.localhost` |
+| dev | `apps-dev` | `values.yaml` + [`values-dev.yaml`](values-dev.yaml) | `demo-api-dev.localhost` |
+
+`values-dev.yaml` holds only the differences. Files given with `-f` are merged
+left to right on top of `values.yaml`; `--set` overrides all files.
+
+```bash
+hcs -n apps-dev upgrade --install demo-api helm/demo-api -f helm/demo-api/values-dev.yaml
+helm template demo-api helm/demo-api -n apps-dev -f helm/demo-api/values-dev.yaml | kcs diff -f -
+```
+
+The namespace must carry `app.kubernetes.io/part-of=corestack`, otherwise the
+shared Gateway rejects the route.
 
 ## Values
 

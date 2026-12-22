@@ -1,0 +1,17 @@
+# Budget for `apps-dev`. Namespace is set by kustomization.yaml.
+# Peak = one demo-api pod + one extra pod during a rolling update
+# (2 x 50m / 64Mi / 128Mi), plus room for one default-sized debug pod.
+# No PVCs: dev workloads are stateless for now.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: budget
+  labels:
+    app.kubernetes.io/part-of: corestack
+spec:
+  hard:
+    requests.cpu: 300m
+    requests.memory: 256Mi
+    limits.memory: 512Mi
+    pods: "4"
+    persistentvolumeclaims: "0"

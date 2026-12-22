@@ -141,3 +141,20 @@ The repeated files were replaced with a Kustomize base in Phase 3:
 Verification: the old and new layouts render byte-for-byte identical manifests
 (`kubectl kustomize`), and `kubectl diff -k kubernetes/resource-governance`
 against the live cluster is empty (exit 0). The budgets above are unchanged.
+
+## Update 2026-12-18: `apps-dev`
+
+A dev environment for application workloads was added in Phase 3 (second
+environment from the same Helm chart). Budget:
+
+| Namespace | requests.cpu | requests.memory | limits.memory | pods | PVCs |
+|---|---|---|---|---|---|
+| `apps-dev` | 300m | 256Mi | 512Mi | 4 | 0 |
+
+- Sized for one demo-api pod plus one surge pod during a rolling update, and
+  one default-sized debug pod.
+- Project memory requests now total ~5.4 GiB (4.75 GiB above, 384Mi `ingress`,
+  256Mi `apps-dev`) of the ~5.7 GiB left for project workloads. The headroom
+  is small: the next heavyweight component needs budgets revised from measured
+  usage, not added on top.
+
