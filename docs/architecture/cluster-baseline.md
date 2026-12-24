@@ -109,6 +109,12 @@ Mac :8080 → port-forward → main-nginx pod (ingress) → demo-api pod :8000 (
 | `demo-api` (2 replicas, Service, HTTPRoute) | `apps` | Helm release `demo-api` from [`helm/demo-api/`](../../helm/demo-api/) (since 2026-12-15; before that `kubectl apply -k`) | Demo workload with fault injection for SentinelML |
 | `demo-api` (1 replica, Service, HTTPRoute) | `apps-dev` | Same chart with [`values-dev.yaml`](../../helm/demo-api/values-dev.yaml) (since 2026-12-22) | Dev environment of the same workload |
 
+Both `demo-api` releases use chart 0.3.0 (since 2026-12-24). Pods are selected
+by `app.kubernetes.io/name` and `app.kubernetes.io/instance`, so another release
+of the chart in the same namespace does not join the Service. See the
+[incident report](../incident-reports/2026-12-22-demo-api-shared-selector.md).
+Which tool manages what: [ADR-0004](../decisions/0004-helm-for-apps-kustomize-for-platform.md).
+
 ## 6. Measured baseline
 
 | Metric | 2026-12-10 (idle, `netcheck` only) | 2026-12-14 (after light traffic, with `demo-api` and NGF) |

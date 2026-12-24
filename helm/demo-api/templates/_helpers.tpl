@@ -8,11 +8,14 @@ app.kubernetes.io/part-of: corestack
 
 {{/*
 Labels that connect the Deployment and the Service to the pods.
+`instance` makes them unique per release: without it two releases of this
+chart in one namespace select each other's pods (incident 2026-12-22).
 The Deployment selector is immutable: changing these labels later
 requires deleting and recreating the Deployment.
 */}}
 {{- define "demo-api.selectorLabels" -}}
 app.kubernetes.io/name: {{ .Chart.Name }}
+app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*

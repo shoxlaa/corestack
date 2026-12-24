@@ -1,6 +1,6 @@
 # CoreStack — Project Status
 
-Last updated: 2026-12-22
+Last updated: 2026-12-24
 
 This file records what is actually implemented and verified. Plans live in
 [CLAUDE.md](../CLAUDE.md) (roadmap) and decisions in [decisions/](decisions/).
@@ -11,7 +11,7 @@ The cluster as built is described in
 
 **Phase 1 — Kubernetes Foundation: completed 2026-12-10.**
 **Phase 2 — Workloads and Networking: completed 2026-12-14.**
-**Phase 3 — Helm and Kustomize: in progress** (started 2026-12-15).
+**Phase 3 — Helm and Kustomize: completed 2026-12-24.**
 
 ## Completed
 
@@ -72,7 +72,7 @@ Workloads and Networking, 2026-12-10 to 2026-12-14:
 - [x] 4. North-south traffic with **Gateway API**: NGINX Gateway Fabric 2.9.2 installed 2026-12-14 from [kubernetes/platform](../kubernetes/platform/) ([ADR-0003](decisions/0003-gateway-api-nginx-gateway-fabric.md)). Verified: hostname routing (200 for `demo-api.localhost`, 404 from NGINX for other hosts), 22/18 split of 40 requests, ~73Mi used in total. Finding: the Gateway reported `Programmed=True` 65 s before its NGINX pod was Ready. Only NGF was measured; the alternatives were compared from their default manifests and documentation.
 - [x] 5. Incident exercise on the north-south path ([report](incident-reports/2026-12-14-demo-api-route-wrong-port.md)) and updated [baseline](architecture/cluster-baseline.md).
 
-## Phase 3 checklist (in progress)
+## Phase 3 checklist (completed)
 
 Helm and Kustomize, started 2026-12-15:
 
@@ -80,11 +80,11 @@ Helm and Kustomize, started 2026-12-15:
 - [x] 2. Helm chart for `demo-api` in [helm/demo-api](../helm/demo-api/) (not installed yet). `helm lint` passes; the render is identical to the current Kustomize manifests apart from comments; `helm template ... | kubectl diff -f -` against the cluster is empty (exit 0). Only settings that differ between environments are values (replicas, image tag, faults, resources, route hostname); probes and security settings stay fixed in the templates.
 - [x] 3. Live `demo-api` moved to the Helm release `demo-api` (2026-12-15/17) without a pod restart (`--take-ownership`). A ConfigMap change rolls the pods through the `checksum/config` annotation: `latencyMs` 0 → 300 measured 4–18 ms → 314–323 ms, rollback back to 6–13 ms. `kubernetes/apps/demo-api/` removed; the chart is the only source. Three field-ownership conflicts (server-side apply after `kubectl apply`) and a partially applied upgrade: [incident report](incident-reports/2026-12-15-demo-api-helm-adoption-conflicts.md).
 - [x] 4. Second environment from the same chart (2026-12-22): namespace `apps-dev` with its own quota (300m / 256Mi requests, 512Mi limits, 4 pods, no PVCs) and chaos token, release `demo-api` installed with `-f helm/demo-api/values-dev.yaml` (only the differences: 1 replica, hostname `demo-api-dev.localhost`). Verified: revision 1 deployed, quota usage 50m / 64Mi / 128Mi / 1 pod as calculated, HTTPRoute `Accepted=True`, `GET /chaos` on `demo-api-dev.localhost` answered by the `apps-dev` pod; `apps` pods untouched. Locally an environment is a namespace, not a cluster, to save memory (CLAUDE.md §7).
-- [ ] 5. Incident exercise, ADR-0004 (where Helm and where Kustomize), documentation.
+- [x] 5. Incident exercise (2026-12-22/24): a second release `demo-api-canary` with `errorRate=1` and no route joined the `apps` Service because the chart selected pods only by `app.kubernetes.io/name` → 46/60 → 200. Mitigated by uninstalling the canary. Fixed in chart 0.3.0 (`app.kubernetes.io/instance` in the selector). The naive upgrade, rehearsed on `apps-dev`, failed on the immutable Deployment selector after changing the Service → 0 endpoints, 503. Migrated both environments without downtime (label pods → `delete deploy --cascade=orphan` → `helm upgrade` → delete old ReplicaSets): probe 2274/2274 → 200 at 4 req/s, including a repeat of the canary that no longer receives traffic. Drift check exit 0 for both. [Incident report](incident-reports/2026-12-22-demo-api-shared-selector.md); [ADR-0004](decisions/0004-helm-for-apps-kustomize-for-platform.md): Helm for application releases, Kustomize for platform manifests.
 
 ## Next step
 
-Phase 3, step 5: incident exercise, ADR-0004 (where Helm and where Kustomize), documentation.
+Phase 4 — CI/CD: detail the scope first (GitHub Actions, tests, image build and tagging, registry, scanning, a chart render test that catches the shared-selector bug).
 
 ## Known issues and risks
 

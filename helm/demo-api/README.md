@@ -52,6 +52,30 @@ settings are fixed in the templates.
 Changing any ConfigMap value changes the `checksum/config` annotation in the
 pod template, so the pods roll automatically.
 
+## Selector labels
+
+The Deployment and the Service select pods by `app.kubernetes.io/name` **and**
+`app.kubernetes.io/instance` (the release name), since chart 0.3.0. Without
+`instance`, a second release of this chart in the same namespace joins the
+first release's Service
+([incident 2026-12-22](../../docs/incident-reports/2026-12-22-demo-api-shared-selector.md)).
+
+A Deployment selector is immutable. A plain `helm upgrade` that changes the
+selector labels fails on the Deployment **after** the Service was updated,
+which leaves the Service with 0 endpoints (NGINX answers 503). To change them
+without downtime:
+
+1. Label the running pods with the new labels:
+   `kcs -n <ns> label po -l app.kubernetes.io/name=demo-api app.kubernetes.io/instance=demo-api`
+2. Delete only the Deployment, keep its ReplicaSets and pods:
+   `kcs -n <ns> delete deploy demo-api --cascade=orphan`
+3. Upgrade: `hcs -n <ns> upgrade demo-api helm/demo-api [-f values-<env>.yaml]`
+4. When the new pods are Ready, delete the old ReplicaSets, including history
+   ReplicaSets with 0 replicas: `kcs -n <ns> get rs` and `kcs -n <ns> delete rs <name> ...`
+
+Keep the time between steps 2 and 3 short: no Deployment means no pod is
+recreated if one dies.
+
 ## Notes
 
 - `rollback` without a revision goes to the revision before the current one.
