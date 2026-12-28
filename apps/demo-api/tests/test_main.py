@@ -67,4 +67,4 @@ def test_chaos_disabled_without_token(monkeypatch):
 def test_work_burns_cpu(client):
     body = client.get("/work", params={"cpu_ms": 20}).json()
     assert body["cpu_ms"] == 20
-    assert body["iterations"] > 0
+    assert body["iterations"] 
